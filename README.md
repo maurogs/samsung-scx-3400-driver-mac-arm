@@ -1,66 +1,66 @@
-# Samsung SCX-3400 en Mac Apple Silicon (M1/M2/M3…)
+# Samsung SCX-3400 on Apple Silicon Macs (M1/M2/M3…)
 
-Arreglo para la impresora **Samsung SCX-3400** conectada por USB a un Mac con Apple Silicon.
-La impresora se detecta, pero al imprimir no hace nada y en la cola aparece **"Filter failed"**.
-En Macs Intel el mismo driver funciona.
+A fix for the **Samsung SCX-3400** connected over USB to an Apple Silicon Mac.
+The printer is detected, but when you print nothing happens and the queue shows **"Filter failed"**.
+The same driver works on Intel Macs.
 
-## Causa
+## Root cause
 
-El driver oficial *Samsung Universal Print Driver 3.93* tiene dos bugs:
+The official *Samsung Universal Print Driver 3.93* has two bugs:
 
-1. **Ruta incorrecta en el PPD.** `eCMSLibFile` apunta a
-   `/Library/Printers/Samsung/UPD/Filters/SCMS/libscmssc.dylib`, pero el instalador deja la librería en
-   `/Library/Printers/Samsung/UPD/SCMS/`. Al fallar el `dlopen`, el filtro `rastertosec` sale con código 1 y no muestra ningún mensaje.
-2. **Argumento que falta en `rastertosec`.** `DoPageProcessCMS()` llama a `GeneratePJL()` sin el
-   6.º argumento (`copies`, que es `argv[4]`), así que `GeneratePJL` lee lo que haya en el registro `r9`. En Intel ese valor
-   era casualmente un puntero válido. Bajo Rosetta 2 vale `NULL` y el filtro se cuelga en `atoi(NULL)`.
-   (`DoPageProcessCMS3()` sí pasa el argumento.)
+1. **Wrong path in the PPD.** `eCMSLibFile` points to
+   `/Library/Printers/Samsung/UPD/Filters/SCMS/libscmssc.dylib`, but the installer puts the library in
+   `/Library/Printers/Samsung/UPD/SCMS/`. The `dlopen` fails and the `rastertosec` filter exits with status 1 without printing any message.
+2. **Missing argument in `rastertosec`.** `DoPageProcessCMS()` calls `GeneratePJL()` without its
+   6th argument (`copies`, i.e. `argv[4]`), so `GeneratePJL` uses whatever is in register `r9`. On Intel that
+   happened to be a valid pointer. Under Rosetta 2 it is `NULL`, and the filter crashes in `atoi(NULL)`.
+   (`DoPageProcessCMS3()` passes the argument correctly.)
 
-## Solución
+## The fix
 
-- Se corrige la ruta en el PPD de la cola de CUPS y en el PPD del driver.
-- Se parchea `rastertosec` (slice x86_64; se ejecuta con Rosetta). La llamada a `GeneratePJL` se redirige a un
-  trampolín de 9 bytes, colocado en padding que no se ejecuta, con `mov r9, [rbp+0x10] ; jmp GeneratePJL`. El binario se vuelve a firmar
-  con firma ad-hoc.
+- The SCMS library path is corrected in the CUPS queue PPD and in the driver's source PPD.
+- `rastertosec` is patched (x86_64 slice; it runs under Rosetta). The call to `GeneratePJL` is redirected to a
+  9-byte trampoline placed in unused alignment padding: `mov r9, [rbp+0x10] ; jmp GeneratePJL`. The binary is then re-signed
+  with an ad-hoc signature.
 
-El parcheador comprueba los bytes originales antes de modificar nada y aborta si la versión del driver no coincide.
-Este repositorio **no incluye ningún binario de Samsung**: el parche se aplica sobre el driver que ya tienes instalado.
+The patcher checks the original bytes before changing anything and aborts if your driver version doesn't match.
+This repository **does not contain any Samsung binaries**: the patch is applied to the driver already installed on your Mac.
 
-## Requisitos
+## Requirements
 
-- Driver Samsung UPD **3.93** instalado (`/Library/Printers/Samsung/UPD/Version.plist` → `3.93.00`)
+- Samsung UPD **3.93** installed (`/Library/Printers/Samsung/UPD/Version.plist` → `3.93.00`)
 - Rosetta 2 (`softwareupdate --install-rosetta`)
-- Impresora añadida en Ajustes → Impresoras con el driver "Samsung SCX-3400 Series"
+- The printer added in System Settings → Printers & Scanners with the "Samsung SCX-3400 Series" driver
 
-## Instalación
+## Install
 
 ```bash
 sudo bash install.sh
 ```
 
-Si lo ejecutas desde una terminal sin TTY, o el repo está en Escritorio/Documentos (protegidos por TCC), cópialo antes a otra carpeta:
+If you have no TTY, or the repo lives in Desktop/Documents (folders protected by TCC), copy it somewhere else first:
 
 ```bash
 S=/private/tmp/scx && mkdir -p $S && cp install.sh patch_rastertosec.py $S/ && \
 osascript -e "do shell script \"bash $S/install.sh\" with administrator privileges"
 ```
 
-Las copias de seguridad de los ficheros originales se guardan en `/Library/Printers/Samsung/UPD/backup-scx3400-fix`.
-Si reinstalas o actualizas el driver de Samsung, tendrás que volver a ejecutar `install.sh`.
+Backups of the original files go to `/Library/Printers/Samsung/UPD/backup-scx3400-fix`.
+If you reinstall or update the Samsung driver, run `install.sh` again.
 
-## Desinstalación
+## Uninstall
 
 ```bash
 sudo bash uninstall.sh
 ```
 
-## Ficheros
+## Files
 
-| Fichero | Qué hace |
+| File | What it does |
 |---|---|
-| `install.sh` | Hace copia de seguridad, parchea el filtro, corrige los PPD y reinicia CUPS |
-| `uninstall.sh` | Restaura los ficheros originales |
-| `patch_rastertosec.py` | Parcheador: `patch_rastertosec.py <rastertosec_original> <salida>` |
+| `install.sh` | Backs up the originals, patches the filter, fixes the PPDs and restarts CUPS |
+| `uninstall.sh` | Restores the original files |
+| `patch_rastertosec.py` | The patcher: `patch_rastertosec.py <original_rastertosec> <output>` |
 
-Probado en un MacBook Air M1 con macOS 15 (Darwin 24.6) y la SCX-3400 por USB.
-Puede que otros modelos que usan `rastertosec` y `DoPageProcessCMS` (los que tienen `eCMSMode: "1"` en su PPD) tengan el mismo problema. Solo se ha probado con la SCX-3400.
+Tested on a MacBook Air M1 running macOS 15 (Darwin 24.6) with an SCX-3400 over USB.
+Other models that use `rastertosec` with `DoPageProcessCMS` (those with `eCMSMode: "1"` in their PPD) may have the same problem. Only the SCX-3400 has been tested.
