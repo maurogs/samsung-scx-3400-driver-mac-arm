@@ -24,12 +24,37 @@ The official *Samsung Universal Print Driver 3.93* has two bugs:
   with an ad-hoc signature.
 
 The patcher checks the original bytes before changing anything and aborts if your driver version doesn't match.
+
+## Out-of-paper (and other) alerts
+
+Out of the box, macOS never shows an error when the printer runs out of paper. The SCX-3400 takes the whole page into its
+memory in a couple of seconds, so CUPS marks the job as completed while the printer sits there with its red status light on.
+Standard PJL `INFO STATUS` only returns a generic `CODE=50000`.
+
+`scxstatusfilter` is a small wrapper filter that the PPD calls in place of `rastertosec`. It runs the patched Samsung filter,
+then keeps the job open and polls the printer's proprietary USB status (vendor control request `0xC1`/`2`, 8 bytes; the same
+request Samsung's `commandtosec` uses) until the page has actually printed. If the printer runs out of paper, it sets the
+standard `media-empty-error` reason. macOS then shows *"Out of paper: load paper and press the Stop/Clear (X) button"*
+in the print queue, and the message clears when you fix the problem.
+
+Status bytes seen on the SCX-3400 (`TT` = toner %):
+
+| State | Bytes |
+|---|---|
+| Idle | `81 01 01 ff TT 00 00 00` |
+| Printing | `81/89 01 04 ff TT …` |
+| Out of paper | `8c 03 02 02 TT …` |
+| Power save | `81 aa aa aa TT …` |
+
+Byte 3 is the error code (`ff` = none). Any error code other than `02` shows up as a generic printer error that includes the code.
+`tools/scxstatus.c` prints the raw status, which helps when mapping more codes (for example, cover open or jam).
 This repository **does not contain any Samsung binaries**: the patch is applied to the driver already installed on your Mac.
 
 ## Requirements
 
 - Samsung UPD **3.93** installed (`/Library/Printers/Samsung/UPD/Version.plist` → `3.93.00`)
 - Rosetta 2 (`softwareupdate --install-rosetta`)
+- Xcode Command Line Tools (`xcode-select --install`) to build the status filter
 - The printer added in System Settings → Printers & Scanners with the "Samsung SCX-3400 Series" driver
 
 ## Install
@@ -41,7 +66,7 @@ sudo bash install.sh
 If you have no TTY, or the repo lives in Desktop/Documents (folders protected by TCC), copy it somewhere else first:
 
 ```bash
-S=/private/tmp/scx && mkdir -p $S && cp install.sh patch_rastertosec.py $S/ && \
+S=/private/tmp/scx && mkdir -p $S && cp install.sh patch_rastertosec.py scxstatusfilter.c $S/ && \
 osascript -e "do shell script \"bash $S/install.sh\" with administrator privileges"
 ```
 
@@ -58,9 +83,11 @@ sudo bash uninstall.sh
 
 | File | What it does |
 |---|---|
-| `install.sh` | Backs up the originals, patches the filter, fixes the PPDs and restarts CUPS |
+| `install.sh` | Backs up the originals, patches the filter, builds and installs the status filter, fixes the PPDs and restarts CUPS |
 | `uninstall.sh` | Restores the original files |
 | `patch_rastertosec.py` | The patcher: `patch_rastertosec.py <original_rastertosec> <output>` |
+| `scxstatusfilter.c` | Wrapper filter that reports out-of-paper and other printer errors to macOS |
+| `tools/scxstatus.c` | Diagnostic tool that prints the raw 8-byte USB status |
 
 Tested on a MacBook Air M1 running macOS 15 (Darwin 24.6) with an SCX-3400 over USB.
 Other models that use `rastertosec` with `DoPageProcessCMS` (those with `eCMSMode: "1"` in their PPD) may have the same problem. Only the SCX-3400 has been tested.
