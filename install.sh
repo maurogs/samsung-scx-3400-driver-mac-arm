@@ -11,7 +11,9 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 
 # 1) Patched Samsung filter (original kept in the backup dir)
 [ -f "$BK/rastertosec" ] || cp -p "$F/rastertosec" "$BK/rastertosec"
-python3 "$HERE/patch_rastertosec.py" "$BK/rastertosec" "$TMP/rastertosec"
+xcrun clang -O2 -o "$TMP/scxpatch" "$HERE/scxpatch.c"
+"$TMP/scxpatch" "$BK/rastertosec" "$TMP/rastertosec"
+codesign -f -s - "$TMP/rastertosec"
 
 # 2) Status wrapper filter (reports "out of paper" etc. to macOS)
 xcrun clang -O2 -o "$TMP/scxstatusfilter" "$HERE/scxstatusfilter.c" -framework IOKit -framework CoreFoundation

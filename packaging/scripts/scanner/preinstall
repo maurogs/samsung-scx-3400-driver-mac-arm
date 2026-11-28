@@ -1,0 +1,4 @@
+#!/bin/bash
+# Scanner component: stop a running AirSane (e.g. from an earlier install) before replacing it.
+launchctl bootout system/org.simulpiscator.airsaned 2>/dev/null || true
+exit 0

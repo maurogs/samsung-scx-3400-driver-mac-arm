@@ -1,0 +1,17 @@
+#!/bin/bash
+# Scanner component: install AirSane's config (keeping existing user edits) and start the service.
+set -euo pipefail
+LABEL=org.simulpiscator.airsaned
+SHARE=/usr/local/share/scx3400-airsane
+ETC=/usr/local/etc/airsane
+
+mkdir -p "$ETC/sane.d"
+for f in access.conf ignore.conf options.conf Gnome-scanner.png; do
+  [ -f "$ETC/$f" ] || cp "$SHARE/$f" "$ETC/$f"
+done
+cp "$SHARE"/sane.d/* "$ETC/sane.d/"
+
+launchctl bootout system/$LABEL 2>/dev/null || true
+launchctl bootstrap system /Library/LaunchDaemons/$LABEL.plist
+launchctl enable system/$LABEL || true
+exit 0

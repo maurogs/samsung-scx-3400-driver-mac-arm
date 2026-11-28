@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Samsung SCX-3400 for Apple Silicon</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="allow" require-scripts="true" hostArchitectures="arm64"/>
+    <domains enable_localSystem="true" enable_anywhere="false" enable_currentUserHome="false"/>
+    <allowed-os-versions>
+        <os-version min="13.0"/>
+    </allowed-os-versions>
+
+    <script><![CDATA[
+    function samsungDriverInstalled() {
+        return system.files.fileExistsAtPath('/Library/Printers/Samsung/UPD/Filters/rastertosec');
+    }
+    ]]></script>
+
+    <choices-outline>
+        <line choice="printer"/>
+        <line choice="scanner"/>
+    </choices-outline>
+
+    <choice id="printer"
+            title="Printing fix and out-of-paper alerts"
+            description="Patches the Samsung Universal Print Driver 3.93 so it prints on Apple Silicon, and makes macOS show out-of-paper and other printer errors. Requires the Samsung driver to be installed first; if it's greyed out, install the Samsung driver and run this installer again."
+            enabled="samsungDriverInstalled()"
+            selected="samsungDriverInstalled() &amp;&amp; my.choice.selected"
+            start_selected="samsungDriverInstalled()">
+        <pkg-ref id="io.github.maurogs.scx3400.printer"/>
+    </choice>
+    <choice id="scanner"
+            title="Scanner (AirScan)"
+            description="Installs a background service (SANE + AirSane) that makes the scanner available natively in Printers &amp; Scanners, Image Capture and Preview. After installing, add 'Samsung SCX-3400 Series' (Bonjour Scanner) in System Settings › Printers &amp; Scanners.">
+        <pkg-ref id="io.github.maurogs.scx3400.scanner"/>
+    </choice>
+
+    <pkg-ref id="io.github.maurogs.scx3400.printer" version="@VERSION@" onConclusion="none">printer.pkg</pkg-ref>
+    <pkg-ref id="io.github.maurogs.scx3400.scanner" version="@VERSION@" onConclusion="none">scanner.pkg</pkg-ref>
+</installer-gui-script>

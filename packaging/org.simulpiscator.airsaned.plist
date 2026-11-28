@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.simulpiscator.airsaned</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/sbin/airsaned</string>
+		<string>--listen-port=8090</string>
+		<string>--options-file=/usr/local/etc/airsane/options.conf</string>
+		<string>--ignore-list=/usr/local/etc/airsane/ignore.conf</string>
+		<string>--access-file=/usr/local/etc/airsane/access.conf</string>
+		<string>--local-scanners-only=true</string>
+		<string>--disclose-version=true</string>
+		<string>--reset-option=true</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>SANE_CONFIG_DIR</key>
+		<string>/usr/local/etc/airsane/sane.d</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>

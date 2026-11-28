@@ -1,0 +1,48 @@
+#!/bin/bash
+# Printer component: patches Samsung's rastertosec, installs the status wrapper filter and fixes the PPDs.
+set -euo pipefail
+
+F=/Library/Printers/Samsung/UPD/Filters
+FIX=/Library/Printers/Samsung/UPD/SCX3400Fix
+SRCPPD="/Library/Printers/PPDs/Contents/Resources/Samsung SCX-3400 Series.gz"
+BK=/Library/Printers/Samsung/UPD/backup-scx3400-fix
+
+if [ ! -f "$F/rastertosec" ]; then
+  echo "Samsung Universal Print Driver is not installed" >&2
+  exit 1
+fi
+mkdir -p "$BK"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+
+# 1) Patched Samsung filter (the original is kept in the backup dir)
+[ -f "$BK/rastertosec" ] || cp -p "$F/rastertosec" "$BK/rastertosec"
+"$FIX/scxpatch" "$BK/rastertosec" "$TMP/rastertosec"
+codesign -f -s - "$TMP/rastertosec"
+xattr -c "$TMP/rastertosec" || true
+
+chmod u+w "$F"
+install -o root -g wheel -m 755 "$TMP/rastertosec" "$F/rastertosec"
+install -o root -g wheel -m 755 "$FIX/scxstatusfilter" "$F/scxstatusfilter"
+chmod 555 "$F"
+
+# 2) PPDs: fix the SCMS library path and route raster jobs through the status wrapper
+fixppd() {
+  sed -i '' -e 's#/UPD/Filters/SCMS/#/UPD/SCMS/#g' \
+            -e '/^\*cupsFilter:.*vnd.cups-raster/s#/Filters/rastertosec"#/Filters/scxstatusfilter"#' "$1"
+}
+for p in /etc/cups/ppd/Samsung_SCX_3400*.ppd; do
+  [ -f "$p" ] || continue
+  [ -f "$BK/$(basename "$p")" ] || cp -p "$p" "$BK/"
+  fixppd "$p"
+done
+if [ -f "$SRCPPD" ]; then
+  [ -f "$BK/source.ppd.gz" ] || cp -p "$SRCPPD" "$BK/source.ppd.gz"
+  gunzip -c "$BK/source.ppd.gz" > "$TMP/scx.ppd" && fixppd "$TMP/scx.ppd" && gzip -c "$TMP/scx.ppd" > "$SRCPPD"
+fi
+
+# 3) Re-enable the queue (pending jobs are retried) and restart CUPS
+for q in $(lpstat -p 2>/dev/null | awk '/Samsung_SCX_3400/{print $2}'); do
+  cupsenable "$q" || true
+done
+launchctl kickstart -k system/org.cups.cupsd || true
+exit 0
