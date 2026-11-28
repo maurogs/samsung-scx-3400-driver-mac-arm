@@ -1,4 +1,4 @@
-# Samsung SCX-3400 on Apple Silicon Macs (M1/M2/M3…)
+# Samsung SCX-3400 on Apple Silicon Macs (M1/M2/M3…): printing and scanning
 
 A fix for the **Samsung SCX-3400** connected over USB to an Apple Silicon Mac.
 The printer is detected, but when you print nothing happens and the queue shows **"Filter failed"**.
@@ -50,6 +50,28 @@ Byte 3 is the error code (`ff` = none). Any error code other than `02` shows up 
 `tools/scxstatus.c` prints the raw status, which helps when mapping more codes (for example, cover open or jam).
 This repository **does not contain any Samsung binaries**: the patch is applied to the driver already installed on your Mac.
 
+## Scanner
+
+Samsung's scan driver doesn't work on Apple Silicon. The scanner is supported natively (arm64) by
+[SANE](http://www.sane-project.org/)'s `xerox_mfp` backend, but macOS apps can't use SANE directly.
+`install-scanner.sh` builds [AirSane](https://github.com/SimulPiscator/AirSane) and installs it as a system service.
+AirSane publishes the scanner over Apple's AirScan (eSCL) protocol, so it works in the native macOS scanning UI
+without any extra app.
+
+```bash
+bash install-scanner.sh      # as your normal user, not sudo; asks for your password at the end
+```
+
+Then go to **System Settings → Printers & Scanners → Add Printer, Scanner or Fax…** and add
+**"Samsung SCX-3400 Series"** of kind **Bonjour Scanner**. (The USB printer entry only shows the printer.)
+After that, the scanner works from Printers & Scanners, Image Capture and Preview (*File → Import from Scanner*).
+If macOS asks whether `airsaned` may accept incoming network connections, click **Allow**. By default AirSane only accepts
+connections from local addresses.
+
+The installer needs Homebrew and the Xcode Command Line Tools, and it installs `sane-backends`. It also builds AirSane
+v0.4.16 from source. AirSane's macOS defaults include the gamma correction macOS expects. Status page: <http://localhost:8090/>.
+To remove it: `sudo bash uninstall-scanner.sh`.
+
 ## Requirements
 
 - Samsung UPD **3.93** installed (`/Library/Printers/Samsung/UPD/Version.plist` → `3.93.00`)
@@ -88,6 +110,8 @@ sudo bash uninstall.sh
 | `patch_rastertosec.py` | The patcher: `patch_rastertosec.py <original_rastertosec> <output>` |
 | `scxstatusfilter.c` | Wrapper filter that reports out-of-paper and other printer errors to macOS |
 | `tools/scxstatus.c` | Diagnostic tool that prints the raw 8-byte USB status |
+| `install-scanner.sh` | Installs SANE and builds and installs AirSane as a service, so the scanner works natively in macOS |
+| `uninstall-scanner.sh` | Removes the AirSane service |
 
 Tested on a MacBook Air M1 running macOS 15 (Darwin 24.6) with an SCX-3400 over USB.
 Other models that use `rastertosec` with `DoPageProcessCMS` (those with `eCMSMode: "1"` in their PPD) may have the same problem. Only the SCX-3400 has been tested.
