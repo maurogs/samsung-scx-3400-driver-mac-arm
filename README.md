@@ -113,5 +113,5 @@ sudo bash uninstall.sh
 | `install-scanner.sh` | Installs SANE and builds and installs AirSane as a service, so the scanner works natively in macOS |
 | `uninstall-scanner.sh` | Removes the AirSane service |
 
-Tested on a MacBook Air M1 running macOS 15 (Darwin 24.6) with an SCX-3400 over USB.
+Tested on a MacBook Air M1 running macOS 15 (Darwin 24.6) with an SCX-3400 over USB: printing (including from Preview), out-of-paper alerts, and scanning from Image Capture, including after the printer is switched off and on again.
 Other models that use `rastertosec` with `DoPageProcessCMS` (those with `eCMSMode: "1"` in their PPD) may have the same problem. Only the SCX-3400 has been tested.
