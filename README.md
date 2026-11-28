@@ -16,10 +16,16 @@ With this installed:
    redistribute Samsung's software.
 2. Make sure **Rosetta 2** is installed (`softwareupdate --install-rosetta`). Samsung's driver is Intel-only.
 3. Download `SCX-3400-macOS-arm-<version>.pkg` from **[Releases](https://github.com/maurogs/samsung-scx-3400-driver-mac-arm/releases)** and open it.
-   - The package is **not signed** with an Apple Developer ID, so macOS blocks it the first time ("Apple could not verify…").
-     Go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to the message about the package,
-     and confirm.
-   - The *Customize* button lets you install only the printing fix or only the scanner.
+   The *Customize* button lets you install only the printing fix or only the scanner.
+
+   > ⚠️ **The package is unsigned.** It isn't signed with an Apple Developer ID, so the first time you open it macOS blocks it
+   > ("Apple could not verify…"). You only need to allow it once:
+   > 1. Open the .pkg. When macOS blocks it, click **Done** (or **OK**).
+   > 2. Go to **System Settings → Privacy & Security** and scroll down to the *Security* section.
+   > 3. Next to the message about `SCX-3400-macOS-arm-….pkg`, click **Open Anyway**, then confirm with your password or Touch ID.
+   > 4. The installer opens normally.
+   >
+   > If you prefer not to run an unsigned package, use the [alternative installation with the .sh scripts](#alternative-install-with-the-sh-scripts).
 4. Add the devices in **System Settings → Printers & Scanners → Add Printer, Scanner or Fax…**:
    - the USB printer **"Samsung SCX-3400 Series"** (driver: *Samsung SCX-3400 Series*), if it isn't there yet;
    - **"Samsung SCX-3400 Series"** of kind **Bonjour Scanner**, for scanning.
@@ -89,15 +95,23 @@ scanner works in the native macOS scanning UI. The .pkg ships one self-contained
 SANE 1.4.0 (`xerox_mfp` backend only), libusb, libjpeg and libpng, so it doesn't need Homebrew. It picks the scanner up automatically when you plug
 it in or switch it on. By default it only accepts connections from local addresses. Status page: <http://localhost:8090/>.
 
-## Install from source (scripts)
+## Alternative: install with the .sh scripts
 
-If you prefer not to use the .pkg, do these steps from a clone of this repo. You need the Xcode Command Line Tools
-(`xcode-select --install`), plus Homebrew for the scanner. Use `/bin/bash` explicitly in case `bash` is aliased in your shell.
+This does the same as the .pkg, but builds everything on your Mac from the source in this repo. That way nothing unsigned is downloaded.
+
+**Requirements:** the Samsung Universal Print Driver 3.93 and Rosetta 2 (as above), the Xcode Command Line Tools
+(`xcode-select --install`), and [Homebrew](https://brew.sh) for the scanner part.
 
 ```bash
-sudo /bin/bash install.sh             # printing fix + alerts
-/bin/bash install-scanner.sh          # scanner: as your normal user; installs Homebrew's SANE, builds AirSane, asks for your password
+git clone https://github.com/maurogs/samsung-scx-3400-driver-mac-arm.git
+cd samsung-scx-3400-driver-mac-arm
+
+sudo /bin/bash install.sh             # printing fix + out-of-paper alerts
+/bin/bash install-scanner.sh          # scanner: run as your normal user (not sudo); it asks for your password at the end
 ```
+
+Then add the printer and the **Bonjour Scanner** in Printers & Scanners, as in step 4 of the quick install.
+Use `/bin/bash` explicitly in case `bash` is aliased in your shell.
 
 If the repo lives in Desktop/Documents (folders protected by TCC) or you have no TTY, copy the files somewhere else first:
 
